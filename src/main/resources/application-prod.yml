@@ -1,0 +1,23 @@
+server:
+  port: 8001
+
+spring:
+  profiles:
+    active: prod
+  datasource:
+    url: jdbc:mariadb://156.7.85.168:3306/example_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: root
+  sql:
+    init:
+      mode: always
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+logging:
+  level:
+    root: warn
+    com.example.questionpaper: info

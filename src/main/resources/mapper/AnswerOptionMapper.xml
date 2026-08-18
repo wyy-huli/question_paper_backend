@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.questionpaper.mapper.AnswerOptionMapper">
+
+    <select id="selectByAnswerDetailIds" resultType="com.example.questionpaper.entity.AnswerOption">
+        SELECT * FROM answer_option
+        WHERE answer_detail_id IN
+        <foreach collection="answerDetailIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY answer_detail_id, id
+    </select>
+
+</mapper>

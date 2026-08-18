@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.questionpaper.mapper.AnswerMapper">
+
+    <!-- 获取每个人的最新一次提交（使用窗口函数替代 NOT EXISTS） -->
+    <select id="getLatestSubmissions" resultType="map">
+        WITH latest AS (
+            SELECT *,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        )
+        SELECT a.*, d.name as dept_name
+        FROM latest a
+        JOIN department d ON a.dept_id = d.id AND d.is_deleted = 0
+        WHERE a.rn = 1
+        ORDER BY a.submit_time DESC
+    </select>
+
+    <!-- 统计某题的选项分布（只统计最新提交，使用窗口函数子查询替代 NOT EXISTS） -->
+    <select id="getQuestionStats" resultType="map">
+        SELECT o.id as option_id,
+               o.content,
+               o.is_other,
+               o.is_active,
+               COUNT(DISTINCT a.id) as count
+        FROM `option` o
+        LEFT JOIN answer_option ao ON o.id = ao.option_id
+        LEFT JOIN answer_detail ad ON ao.answer_detail_id = ad.id
+        LEFT JOIN (
+            SELECT id,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        ) a ON ad.answer_id = a.id AND a.rn = 1
+        WHERE o.question_id = #{questionId}
+        GROUP BY o.id, o.content, o.is_other, o.is_active
+        ORDER BY o.is_active DESC, o.sort_order ASC
+    </select>
+
+    <!-- 批量统计所有题的选项分布（使用窗口函数替代 NOT EXISTS） -->
+    <select id="getAllQuestionStats" resultType="map">
+        SELECT o.question_id,
+               o.id as option_id,
+               o.content,
+               o.is_other,
+               o.is_active,
+               COUNT(DISTINCT a.id) as count
+        FROM `option` o
+        LEFT JOIN answer_option ao ON o.id = ao.option_id
+        LEFT JOIN answer_detail ad ON ao.answer_detail_id = ad.id
+        LEFT JOIN (
+            SELECT id,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        ) a ON ad.answer_id = a.id AND a.rn = 1
+        WHERE o.is_active = 1
+        GROUP BY o.question_id, o.id, o.content, o.is_other, o.is_active
+        ORDER BY o.question_id, o.is_active DESC, o.sort_order ASC
+    </select>
+
+    <!-- 批量查询所有题"其他"选项的明细（使用窗口函数替代 NOT EXISTS） -->
+    <select id="getAllOtherStats" resultType="map">
+        WITH latest AS (
+            SELECT id, name, dept_id, submit_time,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        )
+        SELECT ad.question_id,
+               a.name,
+               d.name as dept_name,
+               ad.other_text,
+               a.submit_time
+        FROM answer_detail ad
+        JOIN latest a ON ad.answer_id = a.id AND a.rn = 1
+        JOIN department d ON a.dept_id = d.id AND d.is_deleted = 0
+        WHERE ad.other_text IS NOT NULL
+          AND ad.other_text != ''
+        ORDER BY ad.question_id, a.submit_time DESC
+    </select>
+
+    <!-- 统计某题"其他"选项的明细（只统计最新提交，使用窗口函数替代 NOT EXISTS） -->
+    <select id="getOtherStats" resultType="map">
+        WITH latest AS (
+            SELECT id, name, dept_id, submit_time,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        )
+        SELECT a.name,
+               d.name as dept_name,
+               ad.other_text,
+               a.submit_time
+        FROM answer_detail ad
+        JOIN latest a ON ad.answer_id = a.id AND a.rn = 1
+        JOIN department d ON a.dept_id = d.id AND d.is_deleted = 0
+        WHERE ad.question_id = #{questionId}
+          AND ad.other_text IS NOT NULL
+          AND ad.other_text != ''
+        ORDER BY a.submit_time DESC
+    </select>
+
+    <!-- 按条件搜索（只返回最新提交，使用窗口函数替代 NOT EXISTS） -->
+    <select id="searchByCondition" resultType="map">
+        WITH latest AS (
+            SELECT *,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        )
+        SELECT a.*, d.name as dept_name
+        FROM latest a
+        LEFT JOIN department d ON a.dept_id = d.id AND d.is_deleted = 0
+        <where>
+            a.rn = 1
+            <if test="name != null and name != ''">
+                AND a.name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="deptId != null">
+                AND a.dept_id = #{deptId}
+            </if>
+        </where>
+        ORDER BY a.submit_time DESC
+    </select>
+
+    <!-- 按条件搜索（带分页，使用窗口函数替代 NOT EXISTS） -->
+    <select id="searchByConditionPage" resultType="map">
+        WITH latest AS (
+            SELECT *,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        )
+        SELECT a.*, d.name as dept_name
+        FROM latest a
+        LEFT JOIN department d ON a.dept_id = d.id AND d.is_deleted = 0
+        <where>
+            a.rn = 1
+            <if test="param1 != null or param2 != null or name != null or deptId != null">
+                <if test="name != null and name != ''">
+                    AND a.name LIKE CONCAT('%', #{name}, '%')
+                </if>
+                <if test="deptId != null">
+                    AND a.dept_id = #{deptId}
+                </if>
+            </if>
+        </where>
+        ORDER BY a.submit_time DESC
+    </select>
+
+    <!-- 获取个人答题详情（最新一次，使用窗口函数替代 NOT EXISTS） -->
+    <select id="getAnswersByPerson" resultType="map">
+        WITH latest AS (
+            SELECT id, name, id_card, dept_id, status, submit_time,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        )
+        SELECT
+            a.id as answer_id,
+            a.name,
+            a.id_card,
+            d.name as dept_name,
+            a.submit_time,
+            q.sort_order as question_sort,
+            q.title as question_title,
+            q.type as question_type,
+            GROUP_CONCAT(DISTINCT o.content ORDER BY o.sort_order SEPARATOR '、') as options,
+            ad.other_text
+        FROM latest a
+        JOIN department d ON a.dept_id = d.id AND d.is_deleted = 0
+        JOIN answer_detail ad ON ad.answer_id = a.id
+        JOIN question q ON ad.question_id = q.id
+        LEFT JOIN answer_option ao ON ao.answer_detail_id = ad.id
+        LEFT JOIN `option` o ON ao.option_id = o.id
+        WHERE a.name = #{name}
+          AND a.dept_id = #{deptId}
+          AND a.rn = 1
+        GROUP BY a.id, ad.id, q.id
+        ORDER BY q.sort_order
+    </select>
+
+    <!-- 导出全部数据（使用窗口函数替代 NOT EXISTS） -->
+    <select id="exportAll" resultType="map">
+        WITH latest AS (
+            SELECT id, name, id_card, dept_id, status, submit_time,
+                   ROW_NUMBER() OVER (PARTITION BY name, dept_id ORDER BY submit_time DESC) as rn
+            FROM answer
+            WHERE status = 'submitted'
+        )
+        SELECT
+            a.name,
+            a.id_card,
+            d.name as dept_name,
+            q.sort_order as question_sort,
+            q.title as question_title,
+            GROUP_CONCAT(DISTINCT o.content ORDER BY o.sort_order SEPARATOR '、') as options,
+            ad.other_text,
+            a.submit_time
+        FROM latest a
+        JOIN department d ON a.dept_id = d.id AND d.is_deleted = 0
+        JOIN answer_detail ad ON ad.answer_id = a.id
+        JOIN question q ON ad.question_id = q.id
+        LEFT JOIN answer_option ao ON ao.answer_detail_id = ad.id
+        LEFT JOIN `option` o ON ao.option_id = o.id
+        WHERE a.rn = 1
+        GROUP BY a.id, ad.id, q.id
+        ORDER BY a.submit_time DESC, q.sort_order
+    </select>
+
+</mapper>

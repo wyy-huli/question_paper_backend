@@ -1,0 +1,26 @@
+server:
+  port: 8001
+
+spring:
+  profiles:
+    active: dev
+  datasource:
+    url: jdbc:mariadb://156.7.85.168:3306/example_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: root
+    driver-class-name: org.mariadb.jdbc.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.example.questionpaper.entity
+
+logging:
+  level:
+    com.example.questionpaper: debug

@@ -1,0 +1,9 @@
+# 本地开发环境
+spring:
+  datasource:
+    url: jdbc:mariadb://localhost:3306/example_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: 123456
+  sql:
+    init:
+      data-locations: classpath:data.sql

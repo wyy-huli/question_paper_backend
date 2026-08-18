@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.questionpaper.mapper.QuestionMapper">
+
+    <resultMap id="QuestionWithOptions" type="com.example.questionpaper.entity.Question">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="type" column="type"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="version" column="version"/>
+        <result property="isActive" column="is_active"/>
+        <result property="hasOther" column="has_other"/>
+        <result property="createdTime" column="created_time"/>
+        <collection property="options" ofType="com.example.questionpaper.entity.Option">
+            <id property="id" column="opt_id"/>
+            <result property="questionId" column="opt_question_id"/>
+            <result property="content" column="opt_content"/>
+            <result property="sortOrder" column="opt_sort_order"/>
+            <result property="isOther" column="opt_is_other"/>
+            <result property="isActive" column="opt_is_active"/>
+            <result property="version" column="opt_version"/>
+            <result property="createdTime" column="opt_created_time"/>
+        </collection>
+    </resultMap>
+
+    <select id="selectWithOptions" resultMap="QuestionWithOptions">
+        SELECT q.*,
+               o.id as opt_id,
+               o.question_id as opt_question_id,
+               o.content as opt_content,
+               o.sort_order as opt_sort_order,
+               o.is_other as opt_is_other,
+               o.is_active as opt_is_active,
+               o.version as opt_version,
+               o.created_time as opt_created_time
+        FROM question q
+        LEFT JOIN `option` o ON q.id = o.question_id AND q.version = o.version AND o.is_active = 1
+        WHERE q.is_active = 1
+        ORDER BY q.sort_order, o.sort_order
+    </select>
+
+</mapper>
